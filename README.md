@@ -75,7 +75,7 @@ The framework connects visual perception, spatial reasoning, volumetric segmenta
 
 ### 🧠 Architecture Diagram
 
-![Hybrid Architecture](data/archiecture.jpeg)
+![Hybrid Architecture](data/modVoxel-archiecture.png)
 
 ### Core Components
 
@@ -171,7 +171,7 @@ This process is designed to ensure that generated statements remain grounded in 
 * **0.95 Clinical Relevance Rating**
 * **200-case blinded expert review**
 
-![LLM Output](data/LLM-output.png)
+![LLM Output](data/ModVoxel-Giloma-Sample.png)
 
 ---
 
