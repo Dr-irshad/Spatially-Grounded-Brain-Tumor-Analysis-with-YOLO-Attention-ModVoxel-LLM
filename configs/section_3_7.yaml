@@ -1,0 +1,135 @@
+# Training, hardware, and deployment profile locked to the submitted manuscript.
+# Section 3.7 is the source for every value below unless a field says otherwise.
+#
+# Unpublished scalars (not experimental claims):
+# - Equation (14) names λ_obj, λ_cls, λ_box, and λ_dice but does not publish numbers.
+#   Unit weights keep each named term in the sum.
+# - Section 3.7.2 requires gradient clipping but does not publish the norm.
+#   gradient_clip_norm is the reference-code ceiling.
+# - Section 3.3 names ResNet and DenseNet without a depth, and Inception-ResNet
+#   without a version suffix. Depths below are the ImageNet-1k variants used
+#   by this reference code.
+
+software:
+  pytorch: "2.1.2"
+  torchvision: "0.16.2"
+  cuda: "12.1"
+  opencv: "4.8"
+  tensorrt_precision: "fp16"
+  os: "Ubuntu 22.04 LTS"
+
+hardware:
+  gpus: 4
+  gpu: "NVIDIA A100 80GB"
+  interconnect: "NVLink"
+
+input:
+  resolution: [512, 512]
+  resize_interpolation: bilinear
+  isotropic_mm: 1.0
+  isotropic_interpolation: bspline
+  normalization: zscore
+  zscore_mean: 0.0
+  zscore_std: 1.0
+  smote_sartaj: true
+  sartaj_pituitary_count: 74
+  rotation_deg: 15
+  bidirectional_flips: true
+  elastic_deformation: true
+  skull_stripping: true
+
+optimization:
+  epochs: 100
+  optimizer: AdamW
+  lr: 0.001
+  weight_decay: 0.0005
+  scheduler: cosine_annealing
+  early_stopping_patience: 10
+  batch_size_per_gpu: 16
+  global_batch_size: 64
+  eval_batch_size: 1
+  target_fps: 30
+  imagenet_init: true
+  gradient_clip_norm: 1.0
+  wall_clock_hours: 14.5
+
+loss:
+  objectness: bce
+  classification: ce
+  box: ciou
+  segmentation: dice
+  lambda_obj: 1.0
+  lambda_cls: 1.0
+  lambda_box: 1.0
+  lambda_dice: 1.0
+
+detection:
+  classes: [glioma, meningioma, pituitary]
+  attention: [shuffle, gam, eca]
+  scales: [P1, P2, P3, P4, P5]
+  neck: [C2f, SPFF, PANet]
+
+ensemble:
+  weights:
+    efficientnet_b3: 0.32
+    inception_resnet: 0.28
+    resnet: 0.22
+    densenet: 0.18
+  imagenet_variants:
+    efficientnet_b3: efficientnet_b3
+    inception_resnet: inception_resnet_factorized
+    resnet: resnet50
+    densenet: densenet121
+
+modvoxel:
+  name: ModVoxel-7B
+  base_backbone: meta-llama/Meta-Llama-3-8B-Instruct
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  finetune_reports: 45000
+  rag_encoder: BAAI/bge-m3
+  rag_metric: cosine
+  rag_k: 3
+  rag_gamma: 0.78
+  temperature: 0.1
+  top_p: 0.9
+  max_tokens: 512
+  confidence_tau: 0.85
+  numeric_tolerance: 0.05
+  retrieval_corpus:
+    - "NCCN Guidelines, Central Nervous System Cancers"
+    - "WHO Classification of Tumors of the Central Nervous System"
+
+data:
+  brisc_scans: 6000
+  gbm_scans: 566
+  sartaj_scans: 394
+  total_scans: 6960
+  internal_train_scans: 5253
+  split: "patient-level 80/20 on BRISC+GBM"
+  cross_validation_folds: 5
+  sartaj_role: "external hold-out"
+
+manuscript_reported:
+  recall_headline: 0.9770
+  accuracy_with_attention: 0.9770
+  accuracy_without_attention: 0.9300
+  attention_accuracy_drop: 0.0470
+  mean_cv_recall: 0.9707
+  mean_cv_recall_std: 0.0050
+  accuracy_std: 0.0070
+  dsc: 0.905
+  dsc_std: 0.03
+  dsc_without_eca: 0.860
+  hsr: 0.982
+  hsr_blinded_major_errors_suppressed: 13
+  hsr_blinded_major_errors_flagged: 14
+  bleu: 0.92
+  clinical_relevance: 0.95
+  blinded_cases: 200
+  fps: 30
+  fps_without_tensorrt: 22
+  gmacs: 28.4
+  gmacs_baseline: 17.2
+  params_million: 142.4

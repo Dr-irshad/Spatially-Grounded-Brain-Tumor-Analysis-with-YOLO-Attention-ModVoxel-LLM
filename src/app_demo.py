@@ -1,41 +1,73 @@
-"""
-app_demo.py
------------
-Streamlit-based interface to demonstrate the hybrid DL + LLM workflow.
-Users can upload an MRI, visualize segmentation, and view LLM-generated output.
-"""
+"""Streamlit viewer. It does not invent a report when checkpoints are absent."""
 
-import streamlit as st
-from model_pipeline import HybridSegmentationPipeline
-from llm_integration import DiagnosticReasoner
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
 import numpy as np
-import cv2
+import streamlit as st
 
-st.set_page_config(page_title="Hybrid DL + LLM Neuroimaging", layout="wide")
-st.title("🧠 Hybrid Deep Learning + LLM Architecture for Medical Imaging")
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-uploaded = st.file_uploader("Upload an MRI image", type=["jpg", "png", "jpeg"])
+from src.config import CFG, MODVOXEL_NAME
+from src.model_pipeline import YOLOAttentionModVoxelPipeline
+from src.utils.visualization import draw_detections
 
-if uploaded:
-    st.image(uploaded, caption="Uploaded MRI", use_column_width=True)
+st.set_page_config(page_title="YOLO-Attention ModVoxel", layout="wide")
+st.title("Spatial-to-Symbolic Neural Grounding")
+st.caption(
+    "YOLO-Attention detection, four-backbone ensemble segmentation, and "
+    f"{MODVOXEL_NAME}. Manuscript under review. Not a diagnostic device."
+)
 
-    # Initialize modules
-    seg_pipe = HybridSegmentationPipeline()
-    llm_module = DiagnosticReasoner()
-
-    # Run pipeline
-    image_array = np.asarray(bytearray(uploaded.read()), dtype=np.uint8)
-    image = cv2.imdecode(image_array, cv2.IMREAD_COLOR)
-    result = seg_pipe.run_inference(image)
-    features = seg_pipe.extract_features(result)
-    report = llm_module.generate_report(features)
-
-    # Display results
-    st.markdown("### 🧩 Extracted Features")
-    st.json(features)
-
-    st.markdown("### 🧠 LLM Diagnostic Report")
-    st.code(report)
+uploaded = st.file_uploader("MRI slice", type=["png", "jpg", "jpeg"])
+if uploaded is None:
+    st.info("Upload a slice to run preprocessing. Detection and reporting stay off until checkpoints are loaded.")
+    st.json(
+        {
+            "input": CFG["input"]["resolution"],
+            "ensemble_weights": CFG["ensemble"]["weights"],
+            "modvoxel": {
+                "base": CFG["modvoxel"]["base_backbone"],
+                "lora_r": CFG["modvoxel"]["lora_r"],
+                "lora_alpha": CFG["modvoxel"]["lora_alpha"],
+                "lora_dropout": CFG["modvoxel"]["lora_dropout"],
+                "temperature": CFG["modvoxel"]["temperature"],
+                "top_p": CFG["modvoxel"]["top_p"],
+                "max_tokens": CFG["modvoxel"]["max_tokens"],
+                "rag_k": CFG["modvoxel"]["rag_k"],
+                "rag_gamma": CFG["modvoxel"]["rag_gamma"],
+                "tau": CFG["modvoxel"]["confidence_tau"],
+            },
+        }
+    )
 else:
-    st.info("Upload an MRI image to begin segmentation and reasoning.")
+    import cv2
 
+    payload = np.asarray(bytearray(uploaded.read()), dtype=np.uint8)
+    image = cv2.imdecode(payload, cv2.IMREAD_COLOR)
+    if image is None:
+        st.error("The file could not be decoded as an image.")
+    else:
+        pipeline = YOLOAttentionModVoxelPipeline()
+        prepared = pipeline.preprocess(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        st.image(image, caption="Uploaded slice", use_container_width=True)
+        st.write(f"Preprocessed array: {prepared.shape}, mean {prepared.mean():.4f}, std {prepared.std():.4f}")
+        try:
+            pipeline.load_detector()
+            pipeline.load_segmenter()
+            result = pipeline.infer(prepared)
+            canvas = draw_detections(
+                cv2.resize(image, (prepared.shape[1], prepared.shape[0])),
+                result["detections"],
+                result["mask"],
+            )
+            st.image(canvas, caption="Detections", use_container_width=True)
+            st.json(result["detections"])
+            pipeline.load_modvoxel()
+            st.write(pipeline.report(result["detections"])["R_final"])
+        except (FileNotFoundError, RuntimeError) as error:
+            st.warning(str(error))

@@ -1,73 +1,114 @@
-"""
-model_pipeline.py
------------------
-Implements the hybrid Deep Learning pipeline for MRI-based tumor segmentation.
-This script outlines preprocessing, YOLOv8 inference, and feature extraction for downstream LLM-based medical reasoning.
-"""
+"""End-to-end reference pipeline: YOLO-Attention, ensemble segmentation, ModVoxel."""
 
-import cv2
-import torch
+from __future__ import annotations
+
+from pathlib import Path
+
 import numpy as np
-from ultralytics import YOLO
+import torch
 
-class HybridSegmentationPipeline:
-    """
-    YOLOv8-Attention–based tumor segmentation and feature extraction pipeline.
-    """
+from .config import CHECKPOINT, CLASS_NAMES, ENSEMBLE_CHECKPOINT, INPUT_SIZE, MODVOXEL_CHECKPOINT
+from .ensemble_segmentation import SegmentationEnsemble
+from .grounding import detection_record, load_atlas
+from .llm_integration import ModVoxel
+from .preprocessing import prepare_slice
+from .volumetric import volume_cm3
+from .yolo_attention import YOLOAttention
 
-    def __init__(self, model_path: str = "weights/yolov8_attention.pt"):
-        # Load YOLOv8 model (segmentation variant)
-        self.model = YOLO(model_path)
+
+class YOLOAttentionModVoxelPipeline:
+    """Inference wrapper. Clinical text is produced only when ModVoxel weights are loaded."""
+
+    def __init__(self, atlas_path: str | None = None, pretrained_backbones: bool = False):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"[INFO] Model loaded on {self.device}: {model_path}")
+        self.detector = YOLOAttention().to(self.device)
+        self.segmenter = SegmentationEnsemble(pretrained=pretrained_backbones).to(self.device)
+        self.modvoxel = ModVoxel()
+        self.atlas = load_atlas(atlas_path)
+        self.detector_loaded = False
+        self.segmenter_loaded = False
 
-    def preprocess_image(self, img_path: str) -> np.ndarray:
-        """
-        Load and normalize an MRI image.
-        """
-        image = cv2.imread(img_path)
-        if image is None:
-            raise FileNotFoundError(f"Could not read image at {img_path}")
-        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        print(f"[INFO] Loaded MRI image: {img_path}")
-        return image
+    def load_detector(self, path: str | Path = CHECKPOINT) -> None:
+        checkpoint = Path(path)
+        if not checkpoint.is_file():
+            raise FileNotFoundError(f"YOLO-Attention checkpoint not found: {checkpoint}")
+        state = torch.load(checkpoint, map_location=self.device)
+        self.detector.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+        self.detector.eval()
+        self.detector_loaded = True
 
-    def run_inference(self, image: np.ndarray) -> dict:
-        """
-        Perform segmentation inference using YOLOv8.
-        """
-        results = self.model.predict(source=image, device=self.device, verbose=False)
-        if not results:
-            raise ValueError("No detections found.")
-        output = results[0]
-        print(f"[INFO] Inference complete. {len(output.boxes)} objects detected.")
-        return {
-            "masks": output.masks.data.cpu().numpy() if output.masks else None,
-            "boxes": output.boxes.xyxy.cpu().numpy(),
-            "scores": output.boxes.conf.cpu().numpy(),
-            "classes": output.boxes.cls.cpu().numpy()
-        }
+    def load_segmenter(self, path: str | Path = ENSEMBLE_CHECKPOINT) -> None:
+        checkpoint = Path(path)
+        if not checkpoint.is_file():
+            raise FileNotFoundError(f"Segmentation ensemble checkpoint not found: {checkpoint}")
+        state = torch.load(checkpoint, map_location=self.device)
+        self.segmenter.load_state_dict(state["model"] if isinstance(state, dict) and "model" in state else state)
+        self.segmenter.eval()
+        self.segmenter_loaded = True
 
-    def extract_features(self, result_dict: dict) -> dict:
-        """
-        Derive structured metadata from YOLO output for LLM reasoning.
-        """
-        tumor_area = np.sum(result_dict["masks"]) if result_dict["masks"] is not None else 0
-        conf_mean = float(np.mean(result_dict["scores"])) if len(result_dict["scores"]) else 0.0
-        print(f"[INFO] Extracted features: area={tumor_area}, confidence={conf_mean:.3f}")
+    def load_modvoxel(self, path: str | Path = MODVOXEL_CHECKPOINT) -> None:
+        checkpoint = Path(path)
+        if not checkpoint.exists():
+            raise FileNotFoundError(f"ModVoxel-7B adapter directory not found: {checkpoint}")
+        self.modvoxel.load(str(checkpoint))
 
-        return {
-            "detected": True,
-            "mean_confidence": conf_mean,
-            "tumor_area_pixels": tumor_area,
-            "tumor_class": "glioma" if conf_mean > 0.8 else "meningioma",
-            "inference_device": self.device
-        }
+    def preprocess(self, image: np.ndarray, spacing_yx: tuple[float, float] | None = None, brain_mask: np.ndarray | None = None) -> np.ndarray:
+        prepared = prepare_slice(image, spacing_yx=spacing_yx, brain_mask=brain_mask)
+        if prepared.shape[0] != INPUT_SIZE[0] or prepared.shape[1] != INPUT_SIZE[1]:
+            raise RuntimeError("preprocessing did not produce a 512×512 slice")
+        return prepared
 
-if __name__ == "__main__":
-    pipe = HybridSegmentationPipeline()
-    img = pipe.preprocess_image("sample_mri.jpg")
-    result = pipe.run_inference(img)
-    features = pipe.extract_features(result)
-    print(features)
+    @torch.inference_mode()
+    def infer(self, image: np.ndarray, spacing: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 0.0)) -> dict:
+        """Run the vision stack. Requires loaded detector and segmenter checkpoints."""
+        if not self.detector_loaded or not self.segmenter_loaded:
+            raise RuntimeError(
+                "Refusing to emit detections from randomly initialized weights. "
+                "Load the YOLO-Attention and segmentation checkpoints first."
+            )
+        tensor = self._to_tensor(image)
+        detection = self.detector(tensor)
+        mask_logits = self.segmenter(tensor)
+        mask = (torch.sigmoid(mask_logits)[0, 0] > 0.5).cpu().numpy()
+        dx, dy, dz, gap = spacing
+        volume = volume_cm3(mask, dx, dy, dz, gap)
+        detections = self._decode(detection, volume, image.shape[:2])
+        records = [detection_record(item, image.shape[:2], self.atlas) for item in detections]
+        return {"mask": mask, "volume_cm3": volume, "detections": records, "spacing_mm": {"dx": dx, "dy": dy, "dz": dz, "gap": gap}}
 
+    def report(self, records: list[dict], retrieved_text: str = "") -> dict:
+        if self.modvoxel.model is None:
+            raise RuntimeError("ModVoxel-7B is not loaded. No narrative will be generated from a substitute model.")
+        return self.modvoxel.refine(records, retrieved_text=retrieved_text)
+
+    def _to_tensor(self, image: np.ndarray) -> torch.Tensor:
+        array = np.asarray(image, dtype=np.float32)
+        if array.ndim == 2:
+            array = np.repeat(array[:, :, None], 3, axis=2)
+        tensor = torch.from_numpy(array).permute(2, 0, 1).unsqueeze(0)
+        return tensor.to(self.device)
+
+    def _decode(self, outputs: dict, volume: float, image_size: tuple[int, int]) -> list[dict]:
+        height, width = image_size
+        found = []
+        for head in outputs["heads"]:
+            scores = torch.sigmoid(head["obj"][0, 0])
+            labels = torch.argmax(head["cls"][0], dim=0)
+            boxes = head["boxes"][0]
+            peaks = (scores > 0.5).nonzero(as_tuple=False)
+            for point in peaks:
+                y_index, x_index = int(point[0]), int(point[1])
+                score = float(scores[y_index, x_index])
+                label = int(labels[y_index, x_index])
+                box = boxes[y_index, x_index].detach().cpu().numpy()
+                x1, y1, x2, y2 = [float(np.clip(value, 0, limit)) for value, limit in zip(box, (width, height, width, height))]
+                found.append(
+                    {
+                        "class": CLASS_NAMES[label],
+                        "score": score,
+                        "bbox_xyxy": [x1, y1, x2, y2],
+                        "volume_cm3": volume,
+                    }
+                )
+        found.sort(key=lambda item: item["score"], reverse=True)
+        return found[:10]
