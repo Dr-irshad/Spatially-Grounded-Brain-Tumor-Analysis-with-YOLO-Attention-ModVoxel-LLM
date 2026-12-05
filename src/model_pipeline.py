@@ -1,4 +1,9 @@
-"""End-to-end reference pipeline: YOLO-Attention, ensemble segmentation, ModVoxel."""
+"""YOLO-Attention detection, volumetric ensemble segmentation, and ModVoxel-7B.
+
+ModVoxel-7B is a LoRA fine-tune of Llama-3-8B-Instruct (r=16, alpha=32,
+dropout=0.05) with BGE-M3 RAG retrieval (k=3, cosine similarity >= 0.78)
+and closed-loop Recursive Refinement (R1 -> R_final).
+"""
 
 from __future__ import annotations
 

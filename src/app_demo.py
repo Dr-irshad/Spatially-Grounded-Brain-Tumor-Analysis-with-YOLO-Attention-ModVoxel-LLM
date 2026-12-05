@@ -12,15 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.config import CFG, MODVOXEL_NAME
+from src.config import CFG, MANUSCRIPT_STATUS, MANUSCRIPT_TITLE, MANUSCRIPT_VENUE, MODVOXEL_NAME
 from src.model_pipeline import YOLOAttentionModVoxelPipeline
 from src.utils.visualization import draw_detections
 
-st.set_page_config(page_title="YOLO-Attention ModVoxel", layout="wide")
-st.title("Spatial-to-Symbolic Neural Grounding")
+st.set_page_config(page_title="ModVoxel-7B MRI reporting", layout="wide")
+st.title(MANUSCRIPT_TITLE)
 st.caption(
-    "YOLO-Attention detection, four-backbone ensemble segmentation, and "
-    f"{MODVOXEL_NAME}. Manuscript under review. Not a diagnostic device."
+    "YOLO-Attention detection, four-backbone volumetric ensemble segmentation, and "
+    f"{MODVOXEL_NAME} with closed-loop Recursive Refinement (R1 -> R_final). "
+    f"{MANUSCRIPT_STATUS} at {MANUSCRIPT_VENUE}. Not a diagnostic device."
 )
 
 uploaded = st.file_uploader("MRI slice", type=["png", "jpg", "jpeg"])

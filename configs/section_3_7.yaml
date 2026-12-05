@@ -1,5 +1,10 @@
 # Training, hardware, and deployment profile locked to the submitted manuscript.
-# Section 3.7 is the source for every value below unless a field says otherwise.
+# Title: Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric
+# Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting.
+# Status: Under review at Biomedical Signal Processing and Control.
+# No volume, issue, or publication year until formal acceptance.
+# Contact: irshad.ibrahim@mul.edu.pk
+# Section 3.7 is the source for every training value below unless a field says otherwise.
 #
 # Unpublished scalars (not experimental claims):
 # - Equation (14) names λ_obj, λ_cls, λ_box, and λ_dice but does not publish numbers.
@@ -9,6 +14,12 @@
 # - Section 3.3 names ResNet and DenseNet without a depth, and Inception-ResNet
 #   without a version suffix. Depths below are the ImageNet-1k variants used
 #   by this reference code.
+
+manuscript:
+  title: "Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting"
+  venue: "Biomedical Signal Processing and Control"
+  status: "Under review"
+  contact: "irshad.ibrahim@mul.edu.pk"
 
 software:
   pytorch: "2.1.2"
@@ -81,6 +92,10 @@ ensemble:
     resnet: resnet50
     densenet: densenet121
 
+# Downstream VLM: ModVoxel-7B, LoRA fine-tuned Llama-3-8B-Instruct
+# (r=16, alpha=32, dropout=0.05), BGE-M3 RAG retrieval
+# (k=3, cosine similarity >= 0.78), and closed-loop Recursive Refinement
+# (R1 -> R_final) in src/grounding.py.
 modvoxel:
   name: ModVoxel-7B
   base_backbone: meta-llama/Meta-Llama-3-8B-Instruct
@@ -112,24 +127,34 @@ data:
   sartaj_role: "external hold-out"
 
 manuscript_reported:
-  recall_headline: 0.9770
-  accuracy_with_attention: 0.9770
+  # Detection and classification across BRISC, GBM, and SARTAJ.
+  recall: 0.9707
+  top1_classification_accuracy: 0.9770
+  datasets: [BRISC, GBM, SARTAJ]
+  attention_ablation_gain: 0.0470
   accuracy_without_attention: 0.9300
-  attention_accuracy_drop: 0.0470
-  mean_cv_recall: 0.9707
-  mean_cv_recall_std: 0.0050
-  accuracy_std: 0.0070
-  dsc: 0.905
-  dsc_std: 0.03
+  # External SARTAJ hold-out: internal -> external.
+  sartaj_recall_internal: 0.976
+  sartaj_recall_external: 0.964
+  sartaj_accuracy_internal: 0.981
+  sartaj_accuracy_external: 0.969
+  volumetric_dsc: 0.905
   dsc_without_eca: 0.860
-  hsr: 0.982
-  hsr_blinded_major_errors_suppressed: 13
-  hsr_blinded_major_errors_flagged: 14
-  bleu: 0.92
-  clinical_relevance: 0.95
-  blinded_cases: 200
+  bleu_1: 0.92
+  bleu_1_std: 0.03
+  bleu_4: 0.64
+  bleu_4_std: 0.04
+  clinical_hsr: 0.9286
+  clinical_hsr_contradictions_suppressed: 13
+  clinical_hsr_contradictions_flagged: 14
+  holdout_cohort_cases: 200
+  causal_spatial_fidelity: 0.9820
+  diagnostic_consistency: 0.95
+  diagnostic_consistency_percent: 95.00
+  diagnostic_evaluator: "frozen BioBERT clinical classifier"
   fps: 30
   fps_without_tensorrt: 22
+  tensorrt_precision: fp16
   gmacs: 28.4
   gmacs_baseline: 17.2
   params_million: 142.4

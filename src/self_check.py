@@ -3,33 +3,60 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import numpy as np
 import torch
 
 from .config import (
+    ACCURACY_WITHOUT_ATTENTION,
+    ATTENTION_ABLATION_GAIN,
     BATCH_SIZE_PER_GPU,
+    BLEU_1,
+    BLEU_1_STD,
+    BLEU_4,
+    BLEU_4_STD,
+    CAUSAL_SPATIAL_FIDELITY,
     CLASS_NAMES,
+    CLINICAL_HSR_FLAGGED,
+    CLINICAL_HSR_SUPPRESSED,
     CONFIDENCE_TAU,
+    CONTACT_EMAIL,
     CUDA,
+    DIAGNOSTIC_CONSISTENCY,
+    DIAGNOSTIC_EVALUATOR,
     ENSEMBLE_WEIGHTS,
     EPOCHS,
     EVAL_BATCH_SIZE,
     GLOBAL_BATCH_SIZE,
+    GMACS,
     GPU_COUNT,
+    HOLDOUT_COHORT_CASES,
     INPUT_SIZE,
     LEARNING_RATE,
     LORA_ALPHA,
     LORA_DROPOUT,
     LORA_R,
+    MANUSCRIPT_STATUS,
+    MANUSCRIPT_TITLE,
+    MANUSCRIPT_VENUE,
     MAX_TOKENS,
     OPENCV,
     PYTORCH,
     RAG_GAMMA,
     RAG_TOP_K,
+    RECALL,
+    SARTAJ_ACCURACY_EXTERNAL,
+    SARTAJ_ACCURACY_INTERNAL,
+    SARTAJ_RECALL_EXTERNAL,
+    SARTAJ_RECALL_INTERNAL,
+    TARGET_FPS,
     TEMPERATURE,
+    TENSORRT_PRECISION,
+    TOP1_CLASSIFICATION_ACCURACY,
     TOP_P,
+    VOLUMETRIC_DSC,
     WEIGHT_DECAY,
 )
 from .ensemble_segmentation import SegmentationEnsemble
@@ -66,21 +93,68 @@ def _assert_constants() -> None:
     assert (LORA_R, LORA_ALPHA, LORA_DROPOUT) == (16, 32, 0.05)
     assert RAG_TOP_K == 3 and RAG_GAMMA == 0.78
     assert (TEMPERATURE, TOP_P, MAX_TOKENS, CONFIDENCE_TAU) == (0.1, 0.9, 512, 0.85)
+    assert MANUSCRIPT_TITLE == (
+        "Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble "
+        "Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting"
+    )
+    assert MANUSCRIPT_STATUS == "Under review"
+    assert MANUSCRIPT_VENUE == "Biomedical Signal Processing and Control"
+    assert CONTACT_EMAIL == "irshad.ibrahim@mul.edu.pk"
+    assert RECALL == 0.9707
+    assert TOP1_CLASSIFICATION_ACCURACY == 0.9770
+    assert ATTENTION_ABLATION_GAIN == 0.0470
+    assert ACCURACY_WITHOUT_ATTENTION == 0.9300
+    assert (SARTAJ_RECALL_INTERNAL, SARTAJ_RECALL_EXTERNAL) == (0.976, 0.964)
+    assert (SARTAJ_ACCURACY_INTERNAL, SARTAJ_ACCURACY_EXTERNAL) == (0.981, 0.969)
+    assert VOLUMETRIC_DSC == 0.905
+    assert (BLEU_1, BLEU_1_STD, BLEU_4, BLEU_4_STD) == (0.92, 0.03, 0.64, 0.04)
+    assert (CLINICAL_HSR_SUPPRESSED, CLINICAL_HSR_FLAGGED, HOLDOUT_COHORT_CASES) == (13, 14, 200)
+    assert abs((CLINICAL_HSR_SUPPRESSED / CLINICAL_HSR_FLAGGED) - 0.9286) < 5e-5
+    assert CAUSAL_SPATIAL_FIDELITY == 0.9820
+    assert DIAGNOSTIC_CONSISTENCY == 0.95
+    assert DIAGNOSTIC_EVALUATOR == "frozen BioBERT clinical classifier"
+    assert TARGET_FPS == 30 and TENSORRT_PRECISION == "fp16" and GMACS == 28.4
+
+
+def _text_files():
+    yield ROOT / "README.md"
+    yield from ROOT.joinpath("configs").rglob("*.yaml")
+    yield from ROOT.joinpath("src").rglob("*.py")
 
 
 def _assert_sources_do_not_name_removed_models() -> None:
     banned = ("deepseek", "yolov8")
-    for path in ROOT.joinpath("src").rglob("*.py"):
+    for path in _text_files():
         if path.name == "self_check.py":
             continue
         text = path.read_text(encoding="utf-8").lower()
         for token in banned:
             if token in text:
                 raise AssertionError(f"{path} still mentions {token}")
-    readme = ROOT.joinpath("README.md").read_text(encoding="utf-8").lower()
-    for token in banned:
-        if token in readme:
-            raise AssertionError(f"README still mentions {token}")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    if "97.70% recall" in readme:
+        raise AssertionError("README still states 97.70% recall")
+    if MANUSCRIPT_TITLE not in readme:
+        raise AssertionError("README title does not match the submitted manuscript")
+    for stale in ("99.0%", "98.5%", "97.8%", "blinded", "clinical relevance"):
+        if stale.lower() in readme.lower():
+            raise AssertionError(f"README still uses superseded wording: {stale}")
+    for image in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme):
+        if image.startswith(("http://", "https://")):
+            continue
+        if not (ROOT / image).is_file():
+            raise AssertionError(f"README image path does not resolve: {image}")
+    secret = re.compile(r"(sk-[A-Za-z0-9]{10,}|api[_-]?key\s*[:=]\s*\S+|AKIA[0-9A-Z]{16})", re.I)
+    # A drive-letter path, not a Python escape such as ":\n" inside a prompt string.
+    local_path = re.compile(r"(?<![A-Za-z])[A-Za-z]:\\(?![nrtbfuU\"'])|/Users/|/home/")
+    for path in _text_files():
+        if path.name == "self_check.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        if secret.search(text):
+            raise AssertionError(f"{path} contains a secret-like token")
+        if local_path.search(text):
+            raise AssertionError(f"{path} contains a hardcoded local path")
 
 
 def _assert_volume_and_retrieval() -> None:

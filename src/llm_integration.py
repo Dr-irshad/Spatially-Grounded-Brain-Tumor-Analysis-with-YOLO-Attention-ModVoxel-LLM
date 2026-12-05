@@ -1,4 +1,8 @@
-"""ModVoxel-7B: Llama-3-8B-Instruct, LoRA, BGE-M3 retrieval, and locked decoding."""
+"""ModVoxel-7B: LoRA fine-tuned Llama-3-8B-Instruct (r=16, alpha=32, dropout=0.05).
+
+Retrieval is BGE-M3 RAG (k=3, cosine similarity >= 0.78). Generation uses
+closed-loop Recursive Refinement (R1 -> R_final).
+"""
 
 from __future__ import annotations
 
@@ -31,7 +35,7 @@ class LoRAConfig:
 
 
 def cosine_topk(query: np.ndarray, corpus: np.ndarray, k: int = RAG_TOP_K, gamma: float = RAG_GAMMA) -> list[tuple[int, float]]:
-    """Top-k cosine retrieval. Passages below γ are dropped."""
+    """BGE-M3 RAG retrieval: top-k cosine similarity, dropping scores below 0.78."""
     query = np.asarray(query, dtype=np.float32).reshape(-1)
     matrix = np.asarray(corpus, dtype=np.float32)
     if matrix.ndim != 2 or matrix.shape[1] != query.shape[0]:
@@ -46,9 +50,10 @@ def cosine_topk(query: np.ndarray, corpus: np.ndarray, k: int = RAG_TOP_K, gamma
 class ModVoxel:
     """Downstream VLM. Narrative generation requires a local ModVoxel-7B checkpoint.
 
-    The checkpoint is a LoRA adapter (r=16, alpha=32, dropout=0.05) on
-    Llama-3-8B-Instruct. This class does not download weights and does not
-    substitute another language model.
+    ModVoxel-7B is Llama-3-8B-Instruct fine-tuned with LoRA (r=16, alpha=32,
+    dropout=0.05). Retrieval is BGE-M3 RAG (k=3, cosine similarity >= 0.78).
+    `refine` runs closed-loop Recursive Refinement (R1 -> R_final). This class
+    does not download weights and does not substitute another language model.
     """
 
     def __init__(self):

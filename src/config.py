@@ -1,4 +1,10 @@
-"""Manuscript-locked configuration (Section 3.7 and related architecture claims)."""
+"""Manuscript-locked configuration.
+
+Reported metrics match the manuscript under review at Biomedical Signal
+Processing and Control: 97.07% recall and 97.70% top-1 classification
+accuracy across BRISC, GBM, and SARTAJ, with a +4.70% attention ablation
+gain. The downstream VLM is ModVoxel-7B.
+"""
 
 from __future__ import annotations
 
@@ -61,3 +67,30 @@ NUMERIC_TOLERANCE = float(CFG["modvoxel"]["numeric_tolerance"])
 CHECKPOINT = ROOT / "weights" / "yolo_attention.pt"
 ENSEMBLE_CHECKPOINT = ROOT / "weights" / "segmentation_ensemble.pt"
 MODVOXEL_CHECKPOINT = ROOT / "weights" / "modvoxel_7b"
+
+MANUSCRIPT_TITLE = CFG["manuscript"]["title"]
+MANUSCRIPT_STATUS = CFG["manuscript"]["status"]
+MANUSCRIPT_VENUE = CFG["manuscript"]["venue"]
+CONTACT_EMAIL = CFG["manuscript"]["contact"]
+
+_REPORTED = CFG["manuscript_reported"]
+RECALL = float(_REPORTED["recall"])
+TOP1_CLASSIFICATION_ACCURACY = float(_REPORTED["top1_classification_accuracy"])
+ATTENTION_ABLATION_GAIN = float(_REPORTED["attention_ablation_gain"])
+ACCURACY_WITHOUT_ATTENTION = float(_REPORTED["accuracy_without_attention"])
+SARTAJ_RECALL_INTERNAL = float(_REPORTED["sartaj_recall_internal"])
+SARTAJ_RECALL_EXTERNAL = float(_REPORTED["sartaj_recall_external"])
+SARTAJ_ACCURACY_INTERNAL = float(_REPORTED["sartaj_accuracy_internal"])
+SARTAJ_ACCURACY_EXTERNAL = float(_REPORTED["sartaj_accuracy_external"])
+VOLUMETRIC_DSC = float(_REPORTED["volumetric_dsc"])
+BLEU_1 = float(_REPORTED["bleu_1"])
+BLEU_1_STD = float(_REPORTED["bleu_1_std"])
+BLEU_4 = float(_REPORTED["bleu_4"])
+BLEU_4_STD = float(_REPORTED["bleu_4_std"])
+CLINICAL_HSR_SUPPRESSED = int(_REPORTED["clinical_hsr_contradictions_suppressed"])
+CLINICAL_HSR_FLAGGED = int(_REPORTED["clinical_hsr_contradictions_flagged"])
+HOLDOUT_COHORT_CASES = int(_REPORTED["holdout_cohort_cases"])
+CAUSAL_SPATIAL_FIDELITY = float(_REPORTED["causal_spatial_fidelity"])
+DIAGNOSTIC_CONSISTENCY = float(_REPORTED["diagnostic_consistency"])
+DIAGNOSTIC_EVALUATOR = _REPORTED["diagnostic_evaluator"]
+GMACS = float(_REPORTED["gmacs"])

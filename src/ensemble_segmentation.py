@@ -1,7 +1,8 @@
-"""Four-backbone segmentation ensemble, Section 3.3.
+"""Four-backbone volumetric segmentation ensemble, Section 3.3.
 
-Weights are the manuscript values w = [0.32, 0.28, 0.22, 0.18] for
-EfficientNet-B3, Inception-ResNet, ResNet, and DenseNet.
+The manuscript volumetric Dice Similarity Coefficient (DSC) is 0.905 with
+weights EfficientNet-B3 [0.32], Inception-ResNet [0.28], ResNet [0.22], and
+DenseNet [0.18].
 
 ResNet-50 and DenseNet-121 are the ImageNet-1k variants used here because
 Section 3.3 does not publish a depth suffix. Inception-ResNet is implemented
@@ -129,7 +130,7 @@ def _densenet(pretrained: bool) -> _TorchvisionBackbone:
 
 
 class SegmentationEnsemble(nn.Module):
-    """Fe = sum_k w_k Φ_k(Fr), with the four published weights."""
+    """Fe = sum_k w_k Φ_k(Fr). Published weights yield volumetric DSC 0.905."""
 
     def __init__(self, pretrained: bool = False):
         super().__init__()

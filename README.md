@@ -1,50 +1,60 @@
-# Spatial-to-Symbolic Neural Grounding: A Multi-Attention Detection and Ensemble Segmentation Architecture for Hallucination-Robust Brain Tumor Reporting
+# Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting
 
-**Manuscript title:** Spatial-to-Symbolic Neural Grounding: A Multi-Attention Detection and Ensemble Segmentation Architecture for Hallucination-Robust Brain Tumor Reporting
+**Manuscript title:** Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting
 
 **Authors:** Muhammad Irshad Ibrahim, Umar Farooq, Sami Haider, Noman Sohail, Baig Faisal Nouman
 
 **Status:** Under review
 
+**Venue:** Biomedical Signal Processing and Control. No volume, issue, or publication year is listed until formal acceptance.
+
 **Contact:** [irshad.ibrahim@mul.edu.pk](mailto:irshad.ibrahim@mul.edu.pk)
 
-This repository is the reference implementation of that manuscript. It is not a journal publication, and it does not report a volume, issue, or year. The metrics below are the values reported in the manuscript. This code locks the architecture and the training profile to those statements. It does not recompute them.
+This repository is the reference implementation of that manuscript. The metrics below are the values reported in the submitted manuscript. This code locks the architecture and the training profile to those statements. It does not recompute them.
 
 ## Pipeline
 
-MRI slice → isotropic 1 mm resampling and 512×512 z-score preprocessing → YOLO-Attention detection → four-backbone segmentation ensemble → 2D-to-3D volume → ModVoxel-7B with retrieval and recursive refinement.
+MRI slice → isotropic 1 mm resampling and 512×512 z-score preprocessing → YOLO-Attention detection → four-backbone segmentation ensemble → 2D-to-3D volume → ModVoxel-7B with BGE-M3 RAG retrieval and closed-loop Recursive Refinement (R1 -> R_final).
 
 ## Reported results
 
 These are the manuscript figures, copied here so the README and the paper use the same numbers.
 
-| Result | Value |
-| --- | --- |
-| Detection recall / classification accuracy | 97.70% |
-| Accuracy without attention | 93.00% (4.70 percentage-point drop) |
-| Dice similarity coefficient | 0.905 |
-| Hallucination suppression rate | 98.2% |
-| BLEU | 0.92 |
-| Clinical relevance | 0.95 |
-| Blinded review | 200 cases |
-| Throughput | 30 FPS |
-| Compute | 28.4 GMACs |
+### Detection and classification
 
-Section 4.1 and Table 3 also report a 5-fold mean detection recall of 97.07% (±0.50%) and a top-1 accuracy of 97.70% (±0.70%). The abstract and conclusion state the headline detection recall as 97.70%. Section 4.5 is the source of the 97.70% → 93.00% attention ablation. Section 3.7.6 separately records 13 of 14 major structural errors suppressed on the 200-case review (92.86% on that flagged subset) and the 98.2% suppression rate on the broader stress test. Equation (18) in `src/grounding.py` is the HSR definition; the percentages above are the reported outcomes, not values this script measures.
+97.07% recall and 97.70% top-1 classification accuracy across BRISC, GBM, and SARTAJ, with a +4.70% attention ablation gain (97.70% with attention, 93.00% without).
 
-Ablation Table 2:
+### SARTAJ domain shift
 
-| Configuration | DSC | BLEU | Clinical relevance | HSR | FPS | Parameters |
+External hold-out metrics read Recall: 97.6% -> 96.4% and Accuracy: 98.1% -> 96.9%.
+
+### Segmentation
+
+0.905 volumetric Dice Similarity Coefficient (DSC) via the weighted 4-backbone ensemble (EfficientNet-B3 [0.32], Inception-ResNet [0.28], ResNet [0.22], DenseNet [0.18]).
+
+### Clinical VLM evaluation
+
+- Synoptic Template Text Overlap: BLEU-1 = 0.92 ± 0.03 (cumulative BLEU-4 = 0.64 ± 0.04)
+- Hallucination Suppression Rate (HSR): 92.86% clinical HSR (13/14 contradictions suppressed on the 200-case stratified hold-out cohort) and 98.20% causal spatial fidelity under counterfactual spatial perturbation testing
+- Downstream Diagnostic Consistency (`Diag.`): 0.95 (95.00%) diagnostic concordance evaluated via a frozen BioBERT clinical classifier
+
+Equation (18) in `src/grounding.py` defines clinical HSR as suppressed contradictions divided by flagged contradictions. The percentages above are the reported outcomes, not values this script measures.
+
+### Throughput and compute
+
+30 FPS real-time inference under TensorRT FP16 acceleration (28.4 GMACs).
+
+Component ablation. BLEU-1 is synoptic-template unigram overlap. `Diag.` is diagnostic concordance from the frozen BioBERT classifier. Causal spatial fidelity is the counterfactual spatial-perturbation result (98.20% for the full framework). Clinical HSR on the 200-case stratified hold-out is 92.86% (13/14) and is reported above, separately from this column.
+
+| Configuration | Volumetric DSC | BLEU-1 | Diag. | Causal spatial fidelity (%) | FPS | Parameters |
 | --- | --- | --- | --- | --- | --- | --- |
-| Full framework | 0.905 | 0.92 | 0.95 | 98.2 | 30 | 142.4M |
+| Full framework | 0.905 | 0.92 | 0.95 | 98.20 | 30 | 142.4M |
 | No ECA | 0.860 | 0.92 | 0.95 | 97.5 | 31 | 138.1M |
 | No recursive refinement | 0.905 | 0.77 | 0.83 | 84.1 | 32 | 94.2M |
 | No pruning / TensorRT | 0.895 | 0.92 | 0.95 | 98.0 | 22 | 142.4M |
 | No data augmentation | 0.842 | 0.90 | 0.91 | 96.8 | 30 | 142.4M |
 
-Section 3.3 states the vision stack at 28.4 GMACs against a 17.2 GMAC reference, described there as a 39% density increase. Table 2 is the parameter source (142.4M). Removing ECA drops DSC from 0.905 to 0.860.
-
-On the external SARTAJ hold-out, Section 3.6 reports recall 99.0% → 98.5% and accuracy 97.8% → 96.9% relative to the pooled internal sets.
+The vision stack is 28.4 GMACs against a 17.2 GMAC reference, a 39% density increase. The full framework has 142.4M parameters. Removing ECA drops volumetric DSC from 0.905 to 0.860.
 
 ## YOLO-Attention
 
@@ -82,12 +92,12 @@ Vol_3D = (Σ_k Σ_i Σ_j m_ij^(k) · Δx · Δy) · (Δz + δ)
 
 ## ModVoxel-7B
 
-`src/llm_integration.py` and `src/grounding.py` implement Section 3.7.7 and the refinement protocol.
+`src/llm_integration.py` and `src/grounding.py` implement the downstream VLM and closed-loop Recursive Refinement (R1 -> R_final).
 
-- Base model: Llama-3-8B-Instruct, adapted with LoRA (r = 16, α = 32, dropout = 0.05) on 45,000 de-identified reports.
-- Retrieval: BGE-M3 embeddings, cosine similarity, top-k = 3, relevance threshold γ ≥ 0.78.
+- Downstream VLM: ModVoxel-7B, a LoRA fine-tune of Llama-3-8B-Instruct (r=16, alpha=32, dropout=0.05) on 45,000 de-identified reports.
+- Retrieval: BGE-M3 RAG retrieval (k=3, cosine similarity >= 0.78).
 - Decoding: temperature T = 0.1, top-p = 0.9, max tokens = 512.
-- Protocol: `R1 = M(T(D))`, then `R_final = M(g(D, R1))`.
+- Closed-loop Recursive Refinement (R1 -> R_final): `R1 = M(T(D))`, then `R_final = M(g(D, R1))`.
 - Confidence threshold τ = 0.85. Scores below τ use hedged wording. If no detection reaches τ, the module returns the null report from Section 3.7.8.
 - A numeric claim that differs from the vision JSON by more than 5% is sent back through `g`.
 - The three axioms are spatial (atlas region of the box centroid), quantitative (volume from the segmentation mask), and confidence hedging.
@@ -140,15 +150,16 @@ Checkpoints, when available, belong in:
 | `src/yolo_attention.py` | P1–P5, C2f, SPFF, SA, GAM, ECA, PANet head |
 | `src/attention.py` | SA, GAM, ECA |
 | `src/losses.py` | BCE + CE + CIoU + Dice |
-| `src/ensemble_segmentation.py` | four-backbone weighted ensemble |
+| `src/ensemble_segmentation.py` | four-backbone weighted ensemble, volumetric DSC 0.905 |
 | `src/volumetric.py` | Equation (13) |
 | `src/preprocessing.py` | resampling, 512×512, z-score, SMOTE, augmentation |
-| `src/llm_integration.py` | ModVoxel-7B, LoRA, BGE-M3 top-k |
-| `src/grounding.py` | axioms, `g(D, R1)`, HSR |
-| `src/export_tensorrt.py` | TensorRT FP16 |
+| `src/llm_integration.py` | ModVoxel-7B, LoRA, BGE-M3 RAG (k=3, cosine similarity >= 0.78) |
+| `src/grounding.py` | axioms, closed-loop Recursive Refinement (R1 -> R_final), clinical HSR |
+| `src/export_tensorrt.py` | TensorRT FP16, 30 FPS, 28.4 GMACs |
 | `src/train.py` | Section 3.7.2 loop |
-| `configs/section_3_7.yaml` | locked hyperparameters |
-| `data/` | dataset figure, architecture figure, sample narrative figure |
+| `configs/section_3_7.yaml` | locked hyperparameters and reported metrics |
+
+This README does not embed figures, so there are no image paths to resolve. Checkpoint paths under `weights/` are relative to the repository root.
 
 ## Intended use
 
@@ -156,7 +167,7 @@ Research reference only. Outputs are not a diagnosis and are not a substitute fo
 
 ## Citation
 
-Ibrahim, M. I., Farooq, U., Haider, S., Sohail, N., & Nouman, B. F. (under review). *Spatial-to-Symbolic Neural Grounding: A Multi-Attention Detection and Ensemble Segmentation Architecture for Hallucination-Robust Brain Tumor Reporting*.
+Ibrahim, M. I., Farooq, U., Haider, S., Sohail, N., & Nouman, B. F. (under review). *Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting*. Submitted to Biomedical Signal Processing and Control.
 
 ## License
 

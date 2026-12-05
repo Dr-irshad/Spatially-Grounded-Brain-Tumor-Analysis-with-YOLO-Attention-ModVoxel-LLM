@@ -1,4 +1,9 @@
-"""YOLO-Attention detector: P1–P5 backbone, SPFF, C2f, SA, GAM, ECA, and a PANet head."""
+"""YOLO-Attention detector: P1–P5 backbone, SPFF, C2f, SA, GAM, ECA, and a PANet head.
+
+Reported across BRISC, GBM, and SARTAJ: 97.07% recall and 97.70% top-1
+classification accuracy, with a +4.70% attention ablation gain. External
+SARTAJ hold-out: Recall 97.6% -> 96.4% and Accuracy 98.1% -> 96.9%.
+"""
 
 from __future__ import annotations
 

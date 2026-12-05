@@ -1,4 +1,4 @@
-"""TensorRT FP16 export for the 30 FPS deployment profile (Section 3.7.3)."""
+"""TensorRT FP16 export for 30 FPS real-time inference (28.4 GMACs)."""
 
 from __future__ import annotations
 
