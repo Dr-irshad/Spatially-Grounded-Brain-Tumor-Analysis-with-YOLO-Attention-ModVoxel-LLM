@@ -2,7 +2,8 @@
 
 The manuscript volumetric Dice Similarity Coefficient (DSC) is 0.905 with
 weights EfficientNet-B3 [0.32], Inception-ResNet [0.28], ResNet [0.22], and
-DenseNet [0.18].
+DenseNet [0.18]. That Dice is the 5-fold mean on the 5,253-scan BRISC+GBM
+training partition. It is not the 1,313-scan internal test and not SARTAJ.
 
 ResNet-50 and DenseNet-121 are the ImageNet-1k variants used here because
 Section 3.3 does not publish a depth suffix. Inception-ResNet is implemented

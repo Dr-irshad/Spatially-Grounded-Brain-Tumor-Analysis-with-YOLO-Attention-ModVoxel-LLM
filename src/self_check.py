@@ -98,8 +98,8 @@ def _assert_constants() -> None:
         "Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting"
     )
     assert MANUSCRIPT_STATUS == "Under review"
-    assert MANUSCRIPT_VENUE == "Biomedical Signal Processing and Control"
-    assert CONTACT_EMAIL == "irshad.ibrahim@mul.edu.pk"
+    assert MANUSCRIPT_VENUE == "Medical & Biological Engineering & Computing"
+    assert CONTACT_EMAIL == "iikhaan@yahoo.com"
     assert RECALL == 0.9707
     assert TOP1_CLASSIFICATION_ACCURACY == 0.9770
     assert ATTENTION_ABLATION_GAIN == 0.0470
@@ -109,7 +109,6 @@ def _assert_constants() -> None:
     assert VOLUMETRIC_DSC == 0.905
     assert (BLEU_1, BLEU_1_STD, BLEU_4, BLEU_4_STD) == (0.92, 0.03, 0.64, 0.04)
     assert (CLINICAL_HSR_SUPPRESSED, CLINICAL_HSR_FLAGGED, HOLDOUT_COHORT_CASES) == (13, 14, 200)
-    assert abs((CLINICAL_HSR_SUPPRESSED / CLINICAL_HSR_FLAGGED) - 0.9286) < 5e-5
     assert CAUSAL_SPATIAL_FIDELITY == 0.9820
     assert DIAGNOSTIC_CONSISTENCY == 0.95
     assert DIAGNOSTIC_EVALUATOR == "frozen BioBERT clinical classifier"
@@ -136,9 +135,28 @@ def _assert_sources_do_not_name_removed_models() -> None:
         raise AssertionError("README still states 97.70% recall")
     if MANUSCRIPT_TITLE not in readme:
         raise AssertionError("README title does not match the submitted manuscript")
-    for stale in ("99.0%", "98.5%", "97.8%", "blinded", "clinical relevance"):
+    for stale in (
+        "99.0%",
+        "98.5%",
+        "blinded",
+        "clinical relevance",
+        "92.86",
+        "45,000",
+        "Biomedical Signal Processing",
+        "across BRISC, GBM, and SARTAJ",
+        "SMOTE on SARTAJ",
+    ):
         if stale.lower() in readme.lower():
             raise AssertionError(f"README still uses superseded wording: {stale}")
+    for required in (
+        "Medical & Biological Engineering & Computing",
+        "5,253",
+        "1,313",
+        "iikhaan@yahoo.com",
+        "within the 5-fold training splits",
+    ):
+        if required not in readme:
+            raise AssertionError(f"README is missing the manuscript wording: {required}")
     for image in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", readme):
         if image.startswith(("http://", "https://")):
             continue

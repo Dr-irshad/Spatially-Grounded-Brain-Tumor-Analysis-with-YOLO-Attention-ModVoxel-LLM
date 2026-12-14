@@ -1,9 +1,9 @@
 # Training, hardware, and deployment profile locked to the submitted manuscript.
 # Title: Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric
 # Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting.
-# Status: Under review at Biomedical Signal Processing and Control.
+# Status: Prepared for Medical & Biological Engineering & Computing.
 # No volume, issue, or publication year until formal acceptance.
-# Contact: irshad.ibrahim@mul.edu.pk
+# Contact: iikhaan@yahoo.com
 # Section 3.7 is the source for every training value below unless a field says otherwise.
 #
 # Unpublished scalars (not experimental claims):
@@ -17,9 +17,9 @@
 
 manuscript:
   title: "Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting"
-  venue: "Biomedical Signal Processing and Control"
+  venue: "Medical & Biological Engineering & Computing"
   status: "Under review"
-  contact: "irshad.ibrahim@mul.edu.pk"
+  contact: "iikhaan@yahoo.com"
 
 software:
   pytorch: "2.1.2"
@@ -42,7 +42,8 @@ input:
   normalization: zscore
   zscore_mean: 0.0
   zscore_std: 1.0
-  smote_sartaj: true
+  smote_sartaj: false
+  smote_scope: "training mini-batches from BRISC and GBM only"
   sartaj_pituitary_count: 74
   rotation_deg: 15
   bidirectional_flips: true
@@ -102,7 +103,8 @@ modvoxel:
   lora_r: 16
   lora_alpha: 32
   lora_dropout: 0.05
-  finetune_reports: 45000
+  adaptation_corpus: "report templates filled from the public BRISC, GBM, and SARTAJ scans, plus public NCCN and WHO passages"
+  institutional_report_archive: false
   rag_encoder: BAAI/bge-m3
   rag_metric: cosine
   rag_k: 3
@@ -122,15 +124,22 @@ data:
   sartaj_scans: 394
   total_scans: 6960
   internal_train_scans: 5253
+  internal_test_scans: 1313
   split: "patient-level 80/20 on BRISC+GBM"
   cross_validation_folds: 5
-  sartaj_role: "external hold-out"
+  sartaj_role: "external hold-out, not used for training, augmentation, SMOTE, or model selection"
 
 manuscript_reported:
-  # Detection and classification across BRISC, GBM, and SARTAJ.
+  # 5-fold means on the 5,253-scan BRISC+GBM training partition.
+  # These are not the 1,313-scan internal test and not the SARTAJ test.
   recall: 0.9707
   top1_classification_accuracy: 0.9770
-  datasets: [BRISC, GBM, SARTAJ]
+  datasets: [BRISC, GBM]
+  metric_scope: "5-fold cross-validation inside the 5,253 training scans"
+  bootstrap_recall: [0.9658, 0.9756]
+  bootstrap_dice: [0.898, 0.912]
+  brisc_top1_within_folds: 0.9780
+  gbm_dice_within_folds: 0.910
   attention_ablation_gain: 0.0470
   accuracy_without_attention: 0.9300
   # External SARTAJ hold-out: internal -> external.
@@ -144,7 +153,9 @@ manuscript_reported:
   bleu_1_std: 0.03
   bleu_4: 0.64
   bleu_4_std: 0.04
-  clinical_hsr: 0.9286
+  # Counts from the 200-report audit. The manuscript does not publish 13/14 as a rate.
+  unsupported_statements_removed: 13
+  unsupported_statements: 14
   clinical_hsr_contradictions_suppressed: 13
   clinical_hsr_contradictions_flagged: 14
   holdout_cohort_cases: 200

@@ -1,10 +1,10 @@
 """Grounding axioms and closed-loop Recursive Refinement (R1 -> R_final).
 
-Clinical HSR is 92.86% (13/14 contradictions suppressed on the 200-case
-stratified hold-out cohort). Causal spatial fidelity under counterfactual
-spatial perturbation testing is 98.20%. Downstream diagnostic consistency
-(`Diag.`) is 0.95 (95.00%) via a frozen BioBERT clinical classifier.
-Synoptic template overlap is BLEU-1 = 0.92 ± 0.03 (cumulative BLEU-4 = 0.64 ± 0.04).
+The 200-report audit contained 14 unsupported statements, of which 13 were
+removed. That is a count, not a published rate. A deliberate change of side,
+lobe, or volume was followed in 98.20% of trials. A frozen BioBERT classifier
+agreed with the reference subtype on 0.95 of those reports. Synoptic template
+overlap is BLEU-1 = 0.92 ± 0.03 (cumulative BLEU-4 = 0.64 ± 0.04).
 """
 
 from __future__ import annotations
@@ -167,9 +167,11 @@ def spatial_violations(text: str, records: list[dict]) -> list[str]:
 
 
 def hallucination_suppression_rate(suppressed: int, flagged: int) -> float:
-    """Equation (18): clinical HSR = H_suppressed / H_total_flagged × 100.
+    """Equation (18): HSR = H_suppressed / H_total_flagged × 100.
 
-    The submitted manuscript reports 92.86% (13/14 contradictions suppressed).
+    The 200-report audit reports 14 unsupported statements, of which 13 were
+    removed. The manuscript keeps those figures as counts and does not publish
+    the ratio as a rate.
     """
     if flagged <= 0:
         raise ValueError("H_total_flagged must be positive")

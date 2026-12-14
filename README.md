@@ -6,9 +6,9 @@
 
 **Status:** Under review
 
-**Venue:** Biomedical Signal Processing and Control. No volume, issue, or publication year is listed until formal acceptance.
+**Venue:** Medical & Biological Engineering & Computing. No volume, issue, or publication year is listed until formal acceptance.
 
-**Contact:** [irshad.ibrahim@mul.edu.pk](mailto:irshad.ibrahim@mul.edu.pk)
+**Contact:** [iikhaan@yahoo.com](mailto:iikhaan@yahoo.com)
 
 This repository is the reference implementation of that manuscript. The metrics below are the values reported in the submitted manuscript. This code locks the architecture and the training profile to those statements. It does not recompute them.
 
@@ -22,11 +22,11 @@ These are the manuscript figures, copied here so the README and the paper use th
 
 ### Detection and classification
 
-97.07% recall and 97.70% top-1 classification accuracy across BRISC, GBM, and SARTAJ, with a +4.70% attention ablation gain (97.70% with attention, 93.00% without).
+On the BRISC+GBM training folds (5,253 scans), recall was 97.07% and top-1 accuracy was 97.70%. A patient-level bootstrap gave recall in [96.58%, 97.56%] and Dice in [0.898, 0.912] (point Dice 0.905). These fold means are not the 1,313-scan internal test and not the 394-scan SARTAJ test. Disabling attention reduced classification accuracy to 93.00%. On the BRISC partition, top-1 accuracy was 97.80% (within the 5-fold training splits). On the GBM partition, Dice was 0.910 (within the 5-fold training splits).
 
 ### SARTAJ domain shift
 
-External hold-out metrics read Recall: 97.6% -> 96.4% and Accuracy: 98.1% -> 96.9%.
+SARTAJ (394 scans) is the external hold-out. Recall was 96.4% and accuracy was 96.9%. Compared with internal cross-validation, the manuscript records Recall 97.6% -> 96.4% and Accuracy 98.1% -> 96.9%. SARTAJ is not used for training, augmentation, SMOTE, or model selection.
 
 ### Segmentation
 
@@ -35,16 +35,18 @@ External hold-out metrics read Recall: 97.6% -> 96.4% and Accuracy: 98.1% -> 96.
 ### Clinical VLM evaluation
 
 - Synoptic Template Text Overlap: BLEU-1 = 0.92 ± 0.03 (cumulative BLEU-4 = 0.64 ± 0.04)
-- Hallucination Suppression Rate (HSR): 92.86% clinical HSR (13/14 contradictions suppressed on the 200-case stratified hold-out cohort) and 98.20% causal spatial fidelity under counterfactual spatial perturbation testing
-- Downstream Diagnostic Consistency (`Diag.`): 0.95 (95.00%) diagnostic concordance evaluated via a frozen BioBERT clinical classifier
+- On the 200 reports, a frozen BioBERT classifier agreed with the reference subtype on 0.95 of cases. That score is not a detection accuracy.
+- A deliberate change of side, lobe, or volume was followed in 98.20% of trials.
+- Those reports contained 14 unsupported statements, of which 13 were removed. That count is not published as a rate.
+- Synoptic template overlap remains BLEU-1 = 0.92 ± 0.03 (cumulative BLEU-4 = 0.64 ± 0.04).
 
-Equation (18) in `src/grounding.py` defines clinical HSR as suppressed contradictions divided by flagged contradictions. The percentages above are the reported outcomes, not values this script measures.
+Equation (18) in `src/grounding.py` defines HSR as suppressed statements divided by flagged statements. The 200-report audit publishes the 14 and 13 figures as counts. This script does not recompute the reported outcomes.
 
 ### Throughput and compute
 
 30 FPS real-time inference under TensorRT FP16 acceleration (28.4 GMACs).
 
-Component ablation. BLEU-1 is synoptic-template unigram overlap. `Diag.` is diagnostic concordance from the frozen BioBERT classifier. Causal spatial fidelity is the counterfactual spatial-perturbation result (98.20% for the full framework). Clinical HSR on the 200-case stratified hold-out is 92.86% (13/14) and is reported above, separately from this column.
+Component ablation. BLEU-1 is synoptic-template unigram overlap. `Diag.` is agreement of a frozen BioBERT classifier with the reference subtype. Causal spatial fidelity is the counterfactual result (98.20% for the full framework). The 14 unsupported statements and 13 removals are counts on the 200 reports and are not a column in this table.
 
 | Configuration | Volumetric DSC | BLEU-1 | Diag. | Causal spatial fidelity (%) | FPS | Parameters |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -94,7 +96,7 @@ Vol_3D = (Σ_k Σ_i Σ_j m_ij^(k) · Δx · Δy) · (Δz + δ)
 
 `src/llm_integration.py` and `src/grounding.py` implement the downstream VLM and closed-loop Recursive Refinement (R1 -> R_final).
 
-- Downstream VLM: ModVoxel-7B, a LoRA fine-tune of Llama-3-8B-Instruct (r=16, alpha=32, dropout=0.05) on 45,000 de-identified reports.
+- Downstream model: ModVoxel-7B, a LoRA adaptation of Llama-3-8B-Instruct (r=16, alpha=32, dropout=0.05). The adaptation used report templates filled from the public BRISC, GBM, and SARTAJ scans together with the public NCCN/WHO passages used for retrieval. No separate institutional report archive was used.
 - Retrieval: BGE-M3 RAG retrieval (k=3, cosine similarity >= 0.78).
 - Decoding: temperature T = 0.1, top-p = 0.9, max tokens = 512.
 - Closed-loop Recursive Refinement (R1 -> R_final): `R1 = M(T(D))`, then `R_final = M(g(D, R1))`.
@@ -118,7 +120,7 @@ The coordinate atlas in `src/grounding.py` enforces the spatial axiom. Section 3
 | Deployment | TensorRT FP16 |
 | Hardware | 4× NVIDIA A100 80GB, NVLink, Ubuntu 22.04 |
 | Input | 512×512, bilinear; isotropic 1 mm³, B-spline; z-score μ = 0, σ = 1 |
-| Class imbalance | SMOTE on SARTAJ mini-batches (pituitary n = 74) |
+| Class imbalance | SMOTE on BRISC and GBM training mini-batches only. SARTAJ (74 pituitary scans) is not resampled |
 | Augmentation | ±15° rotation, bidirectional flips, elastic deformation |
 | Epochs | 100 (manuscript wall-clock about 14.5 h) |
 | Optimizer | AdamW, lr = 1e-3, weight decay = 5e-4 |
@@ -127,7 +129,7 @@ The coordinate atlas in `src/grounding.py` enforces the spatial axiom. Section 3
 | Batch size | 16 per GPU, 64 global; batch size 1 for latency / 30 FPS |
 | Initialization | ImageNet-1k |
 
-Datasets in Table 1: BRISC 6,000; GBM ensemble 566; SARTAJ 394; total 6,960. Internal patient-level 80/20 split of BRISC+GBM, with 5,253 training scans and 5-fold cross-validation. SARTAJ is the external hold-out.
+Datasets in Table 1: BRISC 6,000; GBM ensemble 566; SARTAJ 394; total 6,960. Internal patient-level 80/20 split of BRISC+GBM, with 5,253 training scans and a 1,313-scan internal test. 5-fold cross-validation runs only inside the 5,253 training scans. SARTAJ is the external hold-out.
 
 ```bash
 pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu121
@@ -154,7 +156,7 @@ Checkpoints, when available, belong in:
 | `src/volumetric.py` | Equation (13) |
 | `src/preprocessing.py` | resampling, 512×512, z-score, SMOTE, augmentation |
 | `src/llm_integration.py` | ModVoxel-7B, LoRA, BGE-M3 RAG (k=3, cosine similarity >= 0.78) |
-| `src/grounding.py` | axioms, closed-loop Recursive Refinement (R1 -> R_final), clinical HSR |
+| `src/grounding.py` | axioms, closed-loop Recursive Refinement (R1 -> R_final), unsupported-statement counts |
 | `src/export_tensorrt.py` | TensorRT FP16, 30 FPS, 28.4 GMACs |
 | `src/train.py` | Section 3.7.2 loop |
 | `configs/section_3_7.yaml` | locked hyperparameters and reported metrics |
@@ -167,7 +169,7 @@ Research reference only. Outputs are not a diagnosis and are not a substitute fo
 
 ## Citation
 
-Ibrahim, M. I., Farooq, U., Haider, S., Sohail, N., & Nouman, B. F. (under review). *Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting*. Submitted to Biomedical Signal Processing and Control.
+Ibrahim, M. I., Farooq, U., Haider, S., Sohail, N., & Nouman, B. F. (under review). *Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting*. Prepared for Medical & Biological Engineering & Computing.
 
 ## License
 

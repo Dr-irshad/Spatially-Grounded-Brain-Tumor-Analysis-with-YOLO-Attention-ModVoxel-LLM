@@ -1,8 +1,10 @@
 """YOLO-Attention detector: P1–P5 backbone, SPFF, C2f, SA, GAM, ECA, and a PANet head.
 
-Reported across BRISC, GBM, and SARTAJ: 97.07% recall and 97.70% top-1
-classification accuracy, with a +4.70% attention ablation gain. External
-SARTAJ hold-out: Recall 97.6% -> 96.4% and Accuracy 98.1% -> 96.9%.
+On the BRISC+GBM training folds (5,253 scans): 97.07% recall and 97.70%
+top-1 classification accuracy. Those fold means exclude the 1,313-scan
+internal test and the 394-scan SARTAJ test. Disabling attention reduced
+classification accuracy to 93.00%. External SARTAJ hold-out: recall 96.4%
+and accuracy 96.9% (internal cross-validation 97.6% and 98.1%).
 """
 
 from __future__ import annotations

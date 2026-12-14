@@ -99,11 +99,12 @@ def augment_training_slice(image: np.ndarray, rng: np.random.Generator | None = 
 
 
 def smote_resample(features: np.ndarray, labels: np.ndarray, random_state: int = 0):
-    """SMOTE for the SARTAJ minority classes during batch construction (Section 3.5).
+    """SMOTE for BRISC and GBM training mini-batches (Section 3.5).
 
-    The manuscript states that SARTAJ pituitary cases number 74 and that SMOTE
-    is applied while building mini-batches. Callers pass the feature matrix
-    used for that batch, not a claim that SMOTE changes the raw DICOM archive.
+    SARTAJ contains 74 pituitary scans and is not resampled. It is held out of
+    training, augmentation, SMOTE, and model selection. Callers pass the
+    feature matrix for a training batch, not a claim that SMOTE changes the
+    raw image archive.
     """
     from imblearn.over_sampling import SMOTE
 

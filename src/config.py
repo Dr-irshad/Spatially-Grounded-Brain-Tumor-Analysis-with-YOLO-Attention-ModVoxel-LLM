@@ -1,9 +1,10 @@
 """Manuscript-locked configuration.
 
-Reported metrics match the manuscript under review at Biomedical Signal
-Processing and Control: 97.07% recall and 97.70% top-1 classification
-accuracy across BRISC, GBM, and SARTAJ, with a +4.70% attention ablation
-gain. The downstream VLM is ModVoxel-7B.
+Reported metrics match the manuscript prepared for Medical & Biological
+Engineering & Computing. Recall 97.07%, top-1 accuracy 97.70%, and Dice
+0.905 are 5-fold means on the 5,253-scan BRISC+GBM training partition.
+They are not the 1,313-scan internal test and not the 394-scan SARTAJ
+test. The downstream model is ModVoxel-7B.
 """
 
 from __future__ import annotations
