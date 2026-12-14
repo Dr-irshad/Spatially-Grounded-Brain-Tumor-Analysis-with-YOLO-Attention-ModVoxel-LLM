@@ -1,5 +1,7 @@
 # Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting
 
+![ModVoxel pipeline: MRI input, preprocessing, segmentation, YOLO-Attention detection, and the checked report.](data/modVoxel-archiecture.png)
+
 **Manuscript title:** Attention-Guided Multi-Scale Brain Tumor Detection and Ensemble Volumetric Segmentation for Hallucination-Suppressed MRI Diagnostic Reporting
 
 **Authors:** Muhammad Irshad Ibrahim, Umar Farooq, Sami Haider, Noman Sohail, Baig Faisal Nouman
@@ -161,7 +163,7 @@ Checkpoints, when available, belong in:
 | `src/train.py` | Section 3.7.2 loop |
 | `configs/section_3_7.yaml` | locked hyperparameters and reported metrics |
 
-This README does not embed figures, so there are no image paths to resolve. Checkpoint paths under `weights/` are relative to the repository root.
+The pipeline figure at the top of this page is `data/modVoxel-archiecture.png`. Checkpoint paths under `weights/` are relative to the repository root.
 
 ## Intended use
 
